@@ -1,33 +1,7 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { getMeApi } from '@/api/auth.api';
-
-export interface Preference {
-  coins: string[];
-  investorType: string;
-  contentTypes: string[];
-}
-
-interface User {
-  id: number;
-  name: string;
-  email: string;
-  onboardingCompleted: boolean;
-  isDemo?: boolean;
-  preference: Preference | null;
-}
-
-interface AuthContextType {
-  user: User | null;
-  token: string | null;
-  isAuthenticated: boolean;
-  isLoading: boolean;
-  login: (token: string, user: User) => void;
-  logout: () => void;
-  setUser: (user: User) => void;
-}
-
-const AuthContext = createContext<AuthContextType | null>(null);
+import { AuthContext, type User } from '@/context/useAuth';
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [token, setToken] = useState<string | null>(localStorage.getItem('token'));
@@ -45,9 +19,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           setToken(null);
         })
         .finally(() => setIsLoading(false));
-    } else {
-      setIsLoading(false);
     }
+    // No token: isLoading already starts false (and logout never sets it), so nothing to do.
   }, [token]);
 
   const login = (newToken: string, newUser: User) => {
@@ -69,10 +42,4 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       {children}
     </AuthContext.Provider>
   );
-};
-
-export const useAuth = () => {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
-  return ctx;
 };

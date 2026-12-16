@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import { isAxiosError } from 'axios';
 import { Sparkles } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { useAuth } from '@/context/AuthContext';
+import { useAuth } from '@/context/useAuth';
+import { getApiErrorMessage } from '@/lib/api-error';
 import { loginApi, demoLoginApi } from '@/api/auth.api';
 import { loginSchema } from '@/schemas/auth.schema';
 
@@ -23,8 +23,8 @@ export default function Login() {
       login(data.token, data.user);
       navigate(data.user.onboardingCompleted ? '/dashboard' : '/onboarding');
     },
-    onError: (err: any) => {
-      setError(err.response?.data?.error || 'Something went wrong');
+    onError: (err) => {
+      setError(getApiErrorMessage(err, 'Something went wrong'));
     },
   });
 
@@ -35,8 +35,7 @@ export default function Login() {
       navigate('/dashboard');
     },
     onError: (err) => {
-      const message = isAxiosError(err) ? err.response?.data?.error : undefined;
-      setError(message || 'Could not start the demo. Please try again.');
+      setError(getApiErrorMessage(err, 'Could not start the demo. Please try again.'));
     },
   });
 

@@ -23,7 +23,7 @@ Run each from its own package directory.
 - `npm run build` — `tsc -b && vite build` (type errors fail the build, which is what Vercel runs)
 - `npm run lint` — ESLint
 
-There is no test suite in either package. Verify changes with `npm run build` (both packages) and `npm run lint` (frontend).
+There is no test suite in either package. Verify changes with `npm run build` (both packages) and `npm run lint` (frontend), which must stay at 0 errors. Prefer a targeted `eslint-disable-next-line` with a reason over turning a rule off for a directory (the shadcn `button`/`badge` variant exports are the existing examples).
 
 ## Environment
 
@@ -50,8 +50,8 @@ There is no test suite in either package. Verify changes with `npm run build` (b
 - Data model (`prisma/schema.prisma`): `User` 1–1 `Preference` (`coins[]`, `investorType`, `contentTypes[]`), `User` 1–N `Vote`. Votes are unique on `(userId, sectionType, contentId)` and written with `upsert`. Saving preferences also sets `User.onboardingCompleted = true`.
 
 **Frontend** — React 19 + Vite + TypeScript, Tailwind v4, shadcn/ui components in `src/components/ui/`, TanStack Query for server state, React Router v7. `@/` aliases `src/`.
-- All HTTP calls live in `src/api/auth.api.ts` (single Axios instance whose interceptor attaches the JWT from `localStorage`).
-- `src/context/AuthContext.tsx` holds `token`/`user`; on load it rehydrates the user via `GET /api/user/me` and clears an invalid token. Login/register responses must include the user's `preference` so the context is complete without a refetch.
+- All HTTP calls live in `src/api/auth.api.ts` (single Axios instance whose interceptor attaches the JWT from `localStorage`). Show request errors with `getApiErrorMessage(err, fallback)` from `src/lib/api-error.ts`, which reads the backend's `{ error }` body.
+- `src/context/AuthContext.tsx` (the `AuthProvider` component only) holds `token`/`user`; the context, its types and the `useAuth` hook live in `src/context/useAuth.ts`, so the provider file only exports a component (React Fast Refresh). On load, the provider rehydrates the user via `GET /api/user/me` and clears an invalid token. Login/register responses must include the user's `preference` so the context is complete without a refetch.
 - The Login page's "Try Live Demo" button calls `demoLoginApi`; the user object's `isDemo` drives the Dashboard's demo badge and "Create your account" link.
 - `ProtectedRoute` redirects unauthenticated users to `/login` and users with `onboardingCompleted === false` to `/onboarding` (the onboarding route itself passes `skipOnboardingCheck`).
 - `pages/Dashboard.tsx` contains the dashboard sections, the edit-preferences panel, the coin chart modal (`GET /api/dashboard/chart/:coinId`) and `VoteButtons`. Vote `sectionType`/`contentId` pairs are fixed strings per section (`coins/coin-prices`, `ai/ai-insight`, `news/market-news`), except memes, which use the meme's id.

@@ -46,4 +46,6 @@ function Badge({
   )
 }
 
+// shadcn/ui pattern: the variants are shared with other components, at the cost of Fast Refresh for this file
+// eslint-disable-next-line react-refresh/only-export-components
 export { Badge, badgeVariants }

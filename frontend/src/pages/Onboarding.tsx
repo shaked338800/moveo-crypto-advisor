@@ -4,7 +4,8 @@ import { useMutation } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
-import { useAuth } from '@/context/AuthContext';
+import { useAuth } from '@/context/useAuth';
+import { getApiErrorMessage } from '@/lib/api-error';
 import { savePreferencesApi } from '@/api/auth.api';
 
 const COINS = ['Bitcoin', 'Ethereum', 'Solana', 'BNB', 'XRP', 'Dogecoin'];
@@ -28,8 +29,8 @@ export default function Onboarding() {
       if (user) setUser({ ...user, onboardingCompleted: true, preference });
       navigate('/dashboard');
     },
-    onError: (err: any) => {
-      setError(err.response?.data?.error || 'Something went wrong. Please try again.');
+    onError: (err) => {
+      setError(getApiErrorMessage(err, 'Something went wrong. Please try again.'));
     },
   });
 

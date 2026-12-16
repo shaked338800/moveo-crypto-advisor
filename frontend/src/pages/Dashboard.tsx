@@ -1,8 +1,9 @@
 import { startTransition, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useAuth } from '@/context/AuthContext';
-import type { Preference } from '@/context/AuthContext';
+import { useAuth } from '@/context/useAuth';
+import { getApiErrorMessage } from '@/lib/api-error';
+import type { Preference } from '@/context/useAuth';
 import { getDashboardApi, getVotesApi, submitVoteApi, savePreferencesApi, getCoinChartApi } from '@/api/auth.api';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -195,8 +196,8 @@ function EditPreferencesModal({ current, onClose }: { current: Preference; onClo
       await queryClient.refetchQueries({ queryKey: ['dashboard'] });
       onClose();
     },
-    onError: (err: any) => {
-      setError(err.response?.data?.error || 'Failed to save preferences.');
+    onError: (err) => {
+      setError(getApiErrorMessage(err, 'Failed to save preferences.'));
     },
   });
 

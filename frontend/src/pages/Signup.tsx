@@ -5,7 +5,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { useAuth } from '@/context/AuthContext';
+import { useAuth } from '@/context/useAuth';
+import { getApiErrorMessage } from '@/lib/api-error';
 import { registerApi } from '@/api/auth.api';
 import { registerSchema } from '@/schemas/auth.schema';
 
@@ -21,8 +22,8 @@ export default function Signup() {
       login(data.token, data.user);
       navigate('/onboarding');
     },
-    onError: (err: any) => {
-      setError(err.response?.data?.error || 'Something went wrong');
+    onError: (err) => {
+      setError(getApiErrorMessage(err, 'Something went wrong'));
     },
   });
 
