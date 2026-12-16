@@ -21,6 +21,10 @@ export const registerApi = (name: string, email: string, password: string) =>
 export const loginApi = (email: string, password: string) =>
   api.post('/api/auth/login', { email, password }).then((r) => r.data);
 
+// Starts an isolated, short-lived demo session; no credentials are involved
+export const demoLoginApi = () =>
+  api.post('/api/auth/demo').then((r) => r.data);
+
 export const getMeApi = () =>
   api.get('/api/user/me').then((r) => r.data);
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { startTransition, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/context/AuthContext';
@@ -404,6 +404,15 @@ export default function Dashboard() {
     navigate('/login');
   };
 
+  // Leave the demo session before creating a real account. Both updates run in one
+  // transition; otherwise the logout renders first and ProtectedRoute redirects to /login.
+  const handleCreateAccount = () => {
+    startTransition(() => {
+      logout();
+      navigate('/signup');
+    });
+  };
+
   return (
     <div className="min-h-screen bg-[#0a0a1a] text-white">
       {selectedCoin && (
@@ -416,8 +425,24 @@ export default function Dashboard() {
       {/* Header */}
       <header className="border-b border-white/10 px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between">
         <div>
-          <h1 className="text-lg sm:text-xl font-bold">CryptoAdvisor</h1>
-          <p className="text-white/50 text-xs sm:text-sm">Welcome back, {user?.name}</p>
+          <div className="flex items-center gap-2">
+            <h1 className="text-lg sm:text-xl font-bold">CryptoAdvisor</h1>
+            {user?.isDemo && (
+              <Badge variant="outline" className="text-xs border-purple-400/30 bg-purple-500/10 text-purple-200">
+                Demo
+              </Badge>
+            )}
+          </div>
+          {user?.isDemo ? (
+            <p className="text-white/50 text-xs sm:text-sm">
+              Exploring with sample preferences ·{' '}
+              <button onClick={handleCreateAccount} className="text-white hover:underline">
+                Create your account
+              </button>
+            </p>
+          ) : (
+            <p className="text-white/50 text-xs sm:text-sm">Welcome back, {user?.name}</p>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <Button

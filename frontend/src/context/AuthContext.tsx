@@ -13,6 +13,7 @@ interface User {
   name: string;
   email: string;
   onboardingCompleted: boolean;
+  isDemo?: boolean;
   preference: Preference | null;
 }
 

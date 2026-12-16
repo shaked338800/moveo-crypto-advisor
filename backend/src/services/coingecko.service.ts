@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { cached, MINUTE } from '../cache';
 
 // Map display names to CoinGecko IDs
 const COIN_ID_MAP: Record<string, string> = {
@@ -11,51 +12,61 @@ const COIN_ID_MAP: Record<string, string> = {
 };
 
 export const getCoinPrices = async (coins: string[]) => {
-  const ids = coins
-    .map((c) => COIN_ID_MAP[c.toLowerCase()])
-    .filter(Boolean)
+  // Sorted so the cache key depends only on which coins were chosen, not their order
+  // (CoinGecko sorts the response by market cap either way).
+  const ids = [...new Set(coins.map((c) => COIN_ID_MAP[c.toLowerCase()]).filter(Boolean))]
+    .sort()
     .join(',');
 
   if (!ids) return [];
 
   try {
-    const { data } = await axios.get('https://api.coingecko.com/api/v3/coins/markets', {
-      params: {
-        vs_currency: 'usd',
-        ids,
-        order: 'market_cap_desc',
-        sparkline: false,
-      },
-      headers: {
-        'x-cg-demo-api-key': process.env.COINGECKO_API_KEY,
-      },
-    });
+    return await cached(`coingecko:prices:${ids}`, 5 * MINUTE, async () => {
+      const { data } = await axios.get('https://api.coingecko.com/api/v3/coins/markets', {
+        params: {
+          vs_currency: 'usd',
+          ids,
+          order: 'market_cap_desc',
+          sparkline: false,
+        },
+        headers: {
+          'x-cg-demo-api-key': process.env.COINGECKO_API_KEY,
+        },
+      });
 
-    return data.map((coin: any) => ({
-      id: coin.id,
-      name: coin.name,
-      symbol: coin.symbol.toUpperCase(),
-      price: coin.current_price,
-      change24h: coin.price_change_percentage_24h,
-      image: coin.image,
-      marketCap: coin.market_cap,
-    }));
+      return data.map((coin: any) => ({
+        id: coin.id,
+        name: coin.name,
+        symbol: coin.symbol.toUpperCase(),
+        price: coin.current_price,
+        change24h: coin.price_change_percentage_24h,
+        image: coin.image,
+        marketCap: coin.market_cap,
+      }));
+    });
   } catch {
     return getFallbackCoins(coins);
   }
 };
 
 // Returns [[timestamp_ms, price], ...] for the last 7 days (daily interval)
+const KNOWN_COIN_IDS = new Set(Object.values(COIN_ID_MAP));
+
 export const getCoinChart = async (coinId: string): Promise<[number, number][]> => {
+  // Only supported coins: keeps the cache bounded and avoids spending quota on arbitrary ids
+  if (!KNOWN_COIN_IDS.has(coinId)) return [];
+
   try {
-    const { data } = await axios.get(
-      `https://api.coingecko.com/api/v3/coins/${coinId}/market_chart`,
-      {
-        params: { vs_currency: 'usd', days: 7, interval: 'daily' },
-        headers: { 'x-cg-demo-api-key': process.env.COINGECKO_API_KEY },
-      }
-    );
-    return data.prices as [number, number][];
+    return await cached(`coingecko:chart:${coinId}`, 30 * MINUTE, async () => {
+      const { data } = await axios.get(
+        `https://api.coingecko.com/api/v3/coins/${coinId}/market_chart`,
+        {
+          params: { vs_currency: 'usd', days: 7, interval: 'daily' },
+          headers: { 'x-cg-demo-api-key': process.env.COINGECKO_API_KEY },
+        }
+      );
+      return data.prices as [number, number][];
+    });
   } catch {
     return [];
   }

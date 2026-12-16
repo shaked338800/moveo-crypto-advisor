@@ -18,6 +18,12 @@ import votesRoutes from './routes/votes.routes';
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// On Render, requests reach the app through Render's proxy, which appends the client IP
+// to X-Forwarded-For. Trusting a fixed number of hops (never `true`) makes req.ip — and
+// therefore the rate limiters — use the real client IP without trusting client-supplied
+// entries. Defaults to 1; set TRUST_PROXY_HOPS=0 when running without a proxy.
+app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS ?? 1));
+
 app.use(cors({
   origin: process.env.FRONTEND_URL || 'http://localhost:5173',
 }));

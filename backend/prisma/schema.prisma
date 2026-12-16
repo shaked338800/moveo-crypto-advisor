@@ -13,9 +13,12 @@ model User {
   email               String      @unique
   passwordHash        String
   onboardingCompleted Boolean     @default(false)
+  isDemo              Boolean     @default(false)
   createdAt           DateTime    @default(now())
   preference          Preference?
   votes               Vote[]
+
+  @@index([isDemo, createdAt])
 }
 
 model Preference {
@@ -24,7 +27,7 @@ model Preference {
   coins        String[]
   investorType String
   contentTypes String[]
-  user         User     @relation(fields: [userId], references: [id])
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Vote {
@@ -34,7 +37,7 @@ model Vote {
   contentId   String
   vote        Int
   createdAt   DateTime @default(now())
-  user        User     @relation(fields: [userId], references: [id])
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, sectionType, contentId])
 }

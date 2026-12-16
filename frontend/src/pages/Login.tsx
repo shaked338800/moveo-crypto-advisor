@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
+import { Sparkles } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/context/AuthContext';
-import { loginApi } from '@/api/auth.api';
+import { loginApi, demoLoginApi } from '@/api/auth.api';
 import { loginSchema } from '@/schemas/auth.schema';
 
 export default function Login() {
@@ -25,6 +27,20 @@ export default function Login() {
       setError(err.response?.data?.error || 'Something went wrong');
     },
   });
+
+  const demo = useMutation({
+    mutationFn: demoLoginApi,
+    onSuccess: (data) => {
+      login(data.token, data.user);
+      navigate('/dashboard');
+    },
+    onError: (err) => {
+      const message = isAxiosError(err) ? err.response?.data?.error : undefined;
+      setError(message || 'Could not start the demo. Please try again.');
+    },
+  });
+
+  const isBusy = isPending || demo.isPending;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -78,12 +94,35 @@ export default function Login() {
 
             <Button
               type="submit"
-              disabled={isPending}
+              disabled={isBusy}
               className="w-full bg-white text-black hover:bg-white/90 font-semibold"
             >
               {isPending ? 'Logging in...' : 'Login'}
             </Button>
           </form>
+
+          <div className="flex items-center gap-3 my-5">
+            <div className="h-px flex-1 bg-white/10" />
+            <span className="text-white/40 text-xs uppercase tracking-wider">or</span>
+            <div className="h-px flex-1 bg-white/10" />
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isBusy}
+            onClick={() => {
+              setError('');
+              demo.mutate();
+            }}
+            className="w-full border-white/20 bg-white/5 text-white hover:bg-white/10 hover:text-white font-semibold"
+          >
+            <Sparkles className="size-4" />
+            {demo.isPending ? 'Starting demo...' : 'Try Live Demo'}
+          </Button>
+          <p className="text-center text-white/40 text-xs mt-2">
+            No signup needed — explore with sample preferences
+          </p>
 
           <p className="text-center text-white/60 text-sm mt-4">
             Don't have an account?{' '}

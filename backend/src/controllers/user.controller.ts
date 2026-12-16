@@ -48,6 +48,7 @@ export const getMe = async (req: AuthRequest, res: Response) => {
       name: user.name,
       email: user.email,
       onboardingCompleted: user.onboardingCompleted,
+      isDemo: user.isDemo,
       preference: user.preference,
     });
   } catch (err) {

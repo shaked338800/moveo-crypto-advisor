@@ -1,25 +1,32 @@
 import axios from 'axios';
+import { cached, MINUTE } from '../cache';
 
 export const getAiInsight = async (coins: string[], investorType: string) => {
   const prompt = `You are a crypto advisor. Give a short, sharp insight (3-4 sentences max) for a ${investorType} investor who is interested in ${coins.join(', ')}. Focus on today's market sentiment and one actionable tip. Be direct and confident.`;
 
   try {
-    const { data } = await axios.post(
-      'https://openrouter.ai/api/v1/chat/completions',
-      {
-        model: 'mistralai/mistral-7b-instruct',
-        messages: [{ role: 'user', content: prompt }],
-        max_tokens: 200,
-      },
-      {
-        headers: {
-          Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
-          'Content-Type': 'application/json',
+    // Keyed on the full prompt, which is built from the user's coins and investor type
+    return await cached(`ai:${prompt}`, 30 * MINUTE, async () => {
+      const { data } = await axios.post(
+        'https://openrouter.ai/api/v1/chat/completions',
+        {
+          model: 'mistralai/mistral-7b-instruct',
+          messages: [{ role: 'user', content: prompt }],
+          max_tokens: 200,
         },
-      }
-    );
+        {
+          headers: {
+            Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+            'Content-Type': 'application/json',
+          },
+        }
+      );
 
-    return data.choices?.[0]?.message?.content || getFallbackInsight(investorType);
+      const content: string | undefined = data.choices?.[0]?.message?.content;
+      // Throw instead of returning the fallback so an empty answer is not cached
+      if (!content) throw new Error('Empty AI response');
+      return content;
+    });
   } catch {
     return getFallbackInsight(investorType);
   }

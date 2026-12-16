@@ -16,6 +16,7 @@ Run each from its own package directory.
 - `npm start` — run compiled `dist/server.js`
 - `npx prisma migrate dev --name <name>` — create/apply a migration after editing `prisma/schema.prisma`
 - `npx prisma generate` — regenerate the client after schema changes
+- `npx prisma migrate deploy` — apply pending migrations. The build does **not** run migrations, so new migrations must be applied to the production database before the backend that depends on them is deployed. The local `backend/.env` may point at the production Neon database: don't run migrations against it casually.
 
 **Frontend** (`frontend/`)
 - `npm run dev` — Vite dev server (port 5173)
@@ -26,21 +27,24 @@ There is no test suite in either package. Verify changes with `npm run build` (b
 
 ## Environment
 
-- Backend reads `backend/.env` (template: `backend/.env.example`). `server.ts` **exits on startup** if any of `DATABASE_URL`, `JWT_SECRET`, `COINGECKO_API_KEY`, `NEWSDATA_API_KEY`, `OPENROUTER_API_KEY` is missing. `FRONTEND_URL` sets the CORS origin (defaults to `http://localhost:5173`).
+- Backend reads `backend/.env` (template: `backend/.env.example`). `server.ts` **exits on startup** if any of `DATABASE_URL`, `JWT_SECRET`, `COINGECKO_API_KEY`, `NEWSDATA_API_KEY`, `OPENROUTER_API_KEY` is missing. `FRONTEND_URL` sets the CORS origin (defaults to `http://localhost:5173`). `TRUST_PROXY_HOPS` (default `1`, for Render's proxy) sets Express `trust proxy`, which decides the client IP the rate limiters key on; never set it to `true`.
 - Frontend needs `VITE_API_URL` (the backend origin); all API paths already include the `/api/...` prefix.
 - Database is PostgreSQL (Neon in production) via Prisma.
 
 ## Architecture
 
 **Backend** — Express v5 + TypeScript, layered as `routes/ → controllers/ → services/`, with Zod request schemas in `schemas/` and a shared Prisma client in `src/prisma.ts`.
-- Route mounts (`server.ts`): `/api/auth`, `/api/user`, `/api/dashboard`, `/api/votes`, plus `/api/health`. Auth routes are rate-limited (10 req / 15 min per IP).
-- Auth: JWT (`{ userId }` payload) + bcryptjs. `middleware/auth.middleware.ts` `authenticate` sets `req.userId` on an `AuthRequest`; protected controllers type `req` as `AuthRequest` and use `req.userId!`.
+- Route mounts (`server.ts`): `/api/auth`, `/api/user`, `/api/dashboard`, `/api/votes`, plus `/api/health`. Login/register are rate-limited (10 req / 15 min per IP); the demo endpoint has its own limiter (5 / hour per IP).
+- Auth: JWT (`{ userId, demo? }` payload) + bcryptjs. `middleware/auth.middleware.ts` `authenticate` sets `req.userId` and `req.isDemo` on an `AuthRequest`; protected controllers type `req` as `AuthRequest` and use `req.userId!`. Put `blockDemo` after `authenticate` on any future route that changes or deletes account-level data (email, password, deletion).
+- Demo mode: `POST /api/auth/demo` creates a fresh `isDemo` user per visitor (random email and unguessable password, onboarding done, preset preferences) and returns a 2h token. Demo visitors can vote and edit preferences; their data is isolated by user id. Demo users older than 24h are deleted (cascading to preference and votes), at most once an hour, triggered by new demo sessions.
 - Controllers validate with `schema.safeParse(req.body)` and return `400 { error: issues[0].message }`; errors are returned as `{ error: string }`.
 - `GET /api/dashboard` loads the user's `Preference` and fetches all four sections in parallel (`Promise.all`): CoinGecko prices, NewsData.io news, OpenRouter AI insight (Mistral 7B), and a random meme. **Every service in `services/` catches its own errors and returns static fallback data** so the dashboard always renders — keep that contract when adding or changing a service.
+- External API calls go through `cached(key, ttl, fetcher)` in `src/cache.ts`: in-memory, per process, with in-flight dedupe and a size cap. The key must include every input the response depends on (e.g. the coin list or the full AI prompt). The fetcher must **throw** on failure rather than return fallback data, so failures aren't cached; the service's own `catch` returns the fallback. Charts only accept the coin ids in `COIN_ID_MAP`.
 - Data model (`prisma/schema.prisma`): `User` 1–1 `Preference` (`coins[]`, `investorType`, `contentTypes[]`), `User` 1–N `Vote`. Votes are unique on `(userId, sectionType, contentId)` and written with `upsert`. Saving preferences also sets `User.onboardingCompleted = true`.
 
 **Frontend** — React 19 + Vite + TypeScript, Tailwind v4, shadcn/ui components in `src/components/ui/`, TanStack Query for server state, React Router v7. `@/` aliases `src/`.
 - All HTTP calls live in `src/api/auth.api.ts` (single Axios instance whose interceptor attaches the JWT from `localStorage`).
 - `src/context/AuthContext.tsx` holds `token`/`user`; on load it rehydrates the user via `GET /api/user/me` and clears an invalid token. Login/register responses must include the user's `preference` so the context is complete without a refetch.
+- The Login page's "Try Live Demo" button calls `demoLoginApi`; the user object's `isDemo` drives the Dashboard's demo badge and "Create your account" link.
 - `ProtectedRoute` redirects unauthenticated users to `/login` and users with `onboardingCompleted === false` to `/onboarding` (the onboarding route itself passes `skipOnboardingCheck`).
 - `pages/Dashboard.tsx` contains the dashboard sections, the edit-preferences panel, the coin chart modal (`GET /api/dashboard/chart/:coinId`) and `VoteButtons`. Vote `sectionType`/`contentId` pairs are fixed strings per section (`coins/coin-prices`, `ai/ai-insight`, `news/market-news`), except memes, which use the meme's id.
