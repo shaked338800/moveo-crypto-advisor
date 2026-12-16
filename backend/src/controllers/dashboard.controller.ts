@@ -22,15 +22,18 @@ export const getDashboard = async (req: AuthRequest, res: Response) => {
     const coins = normalizeCoins(preference.coins);
     const { investorType } = preference;
 
-    // Fetch all 4 sections in parallel
-    const [coinPrices, news, aiInsight, meme] = await Promise.all([
-      getCoinPrices(coins),
+    // Sections load in parallel; the AI insight waits only for prices, which it is grounded in
+    const market = getCoinPrices(coins);
+    const [{ prices: coinPrices }, news, ai, meme] = await Promise.all([
+      market,
       getCryptoNews(coins),
-      getAiInsight(coins, investorType),
+      market.then(({ prices, live }) => getAiInsight(coins, investorType, live ? prices : null)),
       getRandomMeme(),
     ]);
 
-    res.json({ coinPrices, news, aiInsight, meme });
+    // aiInsight stays a string so older frontends keep working; details go in aiInsightMeta
+    const { text, ...aiInsightMeta } = ai;
+    res.json({ coinPrices, news, aiInsight: text, aiInsightMeta, meme });
   } catch (err) {
     console.error('Dashboard error:', err);
     res.status(500).json({ error: 'Internal server error' });

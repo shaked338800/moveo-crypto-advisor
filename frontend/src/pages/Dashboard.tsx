@@ -33,11 +33,34 @@ interface Meme {
   title: string;
 }
 
+interface AiInsightMeta {
+  generatedAt: string | null;
+  model: string | null;
+  grounded: boolean;
+  isFallback: boolean;
+}
+
 interface DashboardData {
   coinPrices: Coin[];
   news: NewsArticle[];
   aiInsight: string;
+  aiInsightMeta?: AiInsightMeta; // absent from older backends
   meme: Meme;
+}
+
+// "14:05" today, otherwise "Dec 16, 14:05"
+function formatGeneratedAt(iso: string) {
+  const date = new Date(iso);
+  const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (date.toDateString() === new Date().toDateString()) return time;
+  return `${date.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${time}`;
+}
+
+function aiInsightCaption(meta?: AiInsightMeta) {
+  if (!meta) return 'Generated based on current market trends';
+  if (meta.isFallback || !meta.generatedAt) return 'Live AI insight unavailable · showing a general tip';
+  const when = `Generated ${formatGeneratedAt(meta.generatedAt)}`;
+  return meta.grounded ? `${when} from live market data` : `${when} · live prices were unavailable`;
 }
 
 function SparkLine({ points }: { points: [number, number][] }) {
@@ -524,7 +547,7 @@ export default function Dashboard() {
                 <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
                   🤖 AI Insight of the Day
                 </CardTitle>
-                <p className="text-white/30 text-xs mt-1">Generated based on current market trends</p>
+                <p className="text-white/30 text-xs mt-1">{aiInsightCaption(data.aiInsightMeta)}</p>
               </CardHeader>
               <CardContent className="px-4 sm:px-6">
                 <p className="text-white/80 text-sm leading-relaxed">{data.aiInsight}</p>

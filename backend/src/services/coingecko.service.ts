@@ -2,6 +2,16 @@ import axios from 'axios';
 import { cached, MINUTE } from '../cache';
 import { consumeQuota } from '../quota';
 
+export interface CoinPrice {
+  id: string;
+  name: string;
+  symbol: string;
+  price: number;
+  change24h: number | null;
+  image: string;
+  marketCap: number;
+}
+
 // Map display names to CoinGecko IDs
 const COIN_ID_MAP: Record<string, string> = {
   bitcoin: 'bitcoin',
@@ -12,17 +22,19 @@ const COIN_ID_MAP: Record<string, string> = {
   dogecoin: 'dogecoin',
 };
 
-export const getCoinPrices = async (coins: string[]) => {
+// `live` is false when the static fallback is returned, so callers (the AI insight) never
+// treat placeholder prices as real market data.
+export const getCoinPrices = async (coins: string[]): Promise<{ prices: CoinPrice[]; live: boolean }> => {
   // Sorted so the cache key depends only on which coins were chosen, not their order
   // (CoinGecko sorts the response by market cap either way).
   const ids = [...new Set(coins.map((c) => COIN_ID_MAP[c.toLowerCase()]).filter(Boolean))]
     .sort()
     .join(',');
 
-  if (!ids) return [];
+  if (!ids) return { prices: [], live: false };
 
   try {
-    return await cached(`coingecko:prices:${ids}`, 5 * MINUTE, async () => {
+    const prices = await cached(`coingecko:prices:${ids}`, 5 * MINUTE, async (): Promise<CoinPrice[]> => {
       consumeQuota('coingecko');
       const { data } = await axios.get('https://api.coingecko.com/api/v3/coins/markets', {
         params: {
@@ -46,8 +58,9 @@ export const getCoinPrices = async (coins: string[]) => {
         marketCap: coin.market_cap,
       }));
     });
+    return { prices, live: true };
   } catch {
-    return getFallbackCoins(coins);
+    return { prices: getFallbackCoins(coins), live: false };
   }
 };
 
@@ -76,7 +89,7 @@ export const getCoinChart = async (coinId: string): Promise<[number, number][]> 
 };
 
 const getFallbackCoins = (coins: string[]) => {
-  const fallback: Record<string, object> = {
+  const fallback: Record<string, CoinPrice> = {
     bitcoin:  { id: 'bitcoin',      name: 'Bitcoin',  symbol: 'BTC', price: 60000, change24h: 0, image: '', marketCap: 1_200_000_000_000 },
     ethereum: { id: 'ethereum',     name: 'Ethereum', symbol: 'ETH', price: 3000,  change24h: 0, image: '', marketCap: 360_000_000_000  },
     solana:   { id: 'solana',       name: 'Solana',   symbol: 'SOL', price: 140,   change24h: 0, image: '', marketCap: 60_000_000_000   },
