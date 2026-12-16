@@ -1,12 +1,15 @@
 import axios from 'axios';
 import { cached, MINUTE } from '../cache';
+import { consumeQuota } from '../quota';
 
+// `coins` must be normalized (see preferences.ts) so equal selections share a cache entry
 export const getCryptoNews = async (coins: string[]) => {
   const query = coins.length > 0 ? coins.slice(0, 3).join(' OR ') : 'crypto';
 
   try {
     // Keyed on the exact query sent, since the results depend on it
     return await cached(`news:${query}`, 30 * MINUTE, async () => {
+      consumeQuota('newsdata');
       const { data } = await axios.get('https://newsdata.io/api/1/news', {
         params: {
           apikey: process.env.NEWSDATA_API_KEY,

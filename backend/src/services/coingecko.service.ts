@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { cached, MINUTE } from '../cache';
+import { consumeQuota } from '../quota';
 
 // Map display names to CoinGecko IDs
 const COIN_ID_MAP: Record<string, string> = {
@@ -22,6 +23,7 @@ export const getCoinPrices = async (coins: string[]) => {
 
   try {
     return await cached(`coingecko:prices:${ids}`, 5 * MINUTE, async () => {
+      consumeQuota('coingecko');
       const { data } = await axios.get('https://api.coingecko.com/api/v3/coins/markets', {
         params: {
           vs_currency: 'usd',
@@ -58,6 +60,7 @@ export const getCoinChart = async (coinId: string): Promise<[number, number][]> 
 
   try {
     return await cached(`coingecko:chart:${coinId}`, 30 * MINUTE, async () => {
+      consumeQuota('coingecko');
       const { data } = await axios.get(
         `https://api.coingecko.com/api/v3/coins/${coinId}/market_chart`,
         {

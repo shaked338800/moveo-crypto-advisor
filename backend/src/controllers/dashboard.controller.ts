@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { AuthRequest } from '../middleware/auth.middleware';
 import prisma from '../prisma';
+import { normalizeCoins } from '../preferences';
 import { getCoinPrices, getCoinChart } from '../services/coingecko.service';
 import { getCryptoNews } from '../services/news.service';
 import { getAiInsight } from '../services/ai.service';
@@ -17,7 +18,9 @@ export const getDashboard = async (req: AuthRequest, res: Response) => {
       return;
     }
 
-    const { coins, investorType } = preference;
+    // Normalized on read too, so older rows can't produce unbounded cache keys or API queries
+    const coins = normalizeCoins(preference.coins);
+    const { investorType } = preference;
 
     // Fetch all 4 sections in parallel
     const [coinPrices, news, aiInsight, meme] = await Promise.all([

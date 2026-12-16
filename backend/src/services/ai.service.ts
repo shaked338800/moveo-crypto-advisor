@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { cached, MINUTE } from '../cache';
+import { consumeQuota } from '../quota';
 
 export const getAiInsight = async (coins: string[], investorType: string) => {
   const prompt = `You are a crypto advisor. Give a short, sharp insight (3-4 sentences max) for a ${investorType} investor who is interested in ${coins.join(', ')}. Focus on today's market sentiment and one actionable tip. Be direct and confident.`;
@@ -7,6 +8,7 @@ export const getAiInsight = async (coins: string[], investorType: string) => {
   try {
     // Keyed on the full prompt, which is built from the user's coins and investor type
     return await cached(`ai:${prompt}`, 30 * MINUTE, async () => {
+      consumeQuota('openrouter');
       const { data } = await axios.post(
         'https://openrouter.ai/api/v1/chat/completions',
         {

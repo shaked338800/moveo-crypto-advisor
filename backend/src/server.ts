@@ -14,6 +14,7 @@ import authRoutes from './routes/auth.routes';
 import userRoutes from './routes/user.routes';
 import dashboardRoutes from './routes/dashboard.routes';
 import votesRoutes from './routes/votes.routes';
+import { clientIp } from './middleware/rateLimit';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -22,7 +23,8 @@ const PORT = process.env.PORT || 5000;
 // to X-Forwarded-For. Trusting a fixed number of hops (never `true`) makes req.ip — and
 // therefore the rate limiters — use the real client IP without trusting client-supplied
 // entries. Defaults to 1; set TRUST_PROXY_HOPS=0 when running without a proxy.
-app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS ?? 1));
+const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS?.trim() || 1);
+app.set('trust proxy', Number.isInteger(trustProxyHops) && trustProxyHops >= 0 ? trustProxyHops : 1);
 
 app.use(cors({
   origin: process.env.FRONTEND_URL || 'http://localhost:5173',
@@ -30,7 +32,18 @@ app.use(cors({
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 app.use(express.json());
 
-app.get('/api/health', (_req, res) => {
+app.get('/api/health', (req, res) => {
+  // Temporary diagnostic for verifying proxy headers in a deployment (see CLAUDE.md).
+  // Logs IP addresses, so enable it only while checking and turn it off afterwards.
+  if (process.env.IP_DEBUG === '1') {
+    console.log('IP debug:', JSON.stringify({
+      reqIp: req.ip,
+      rateLimitKeyIp: clientIp(req),
+      xForwardedFor: req.get('x-forwarded-for') ?? null,
+      cfConnectingIp: req.get('cf-connecting-ip') ?? null,
+      trueClientIp: req.get('true-client-ip') ?? null,
+    }));
+  }
   res.json({ status: 'ok', message: 'Server is running' });
 });
 
